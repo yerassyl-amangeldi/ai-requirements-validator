@@ -21,6 +21,19 @@ class LLMError(RuntimeError):
     pass
 
 
+def _parse_json(text: str) -> dict | None:
+    """Разбирает JSON-ответ; снимает обёртку ```json ... ```, если модель её добавила."""
+    t = text.strip()
+    if t.startswith("```"):
+        t = t.split("\n", 1)[1] if "\n" in t else ""
+        t = t.rsplit("```", 1)[0]
+    try:
+        data = json.loads(t)
+    except json.JSONDecodeError:
+        return None
+    return data if isinstance(data, dict) else None
+
+
 class Overloaded(LLMError):
     """Модель перегружена или упёрлась в лимит после всех повторов."""
 
@@ -51,8 +64,21 @@ class GeminiClient:
             "generationConfig": {
                 "temperature": 0,
                 "responseMimeType": "application/json",
+                "maxOutputTokens": 16384,
             },
         }
+        # Модель иногда обрывает или портит JSON: повторяем тот же запрос.
+        last_bad = ""
+        for _ in range(3):
+            text = self._ask_text(body)
+            parsed = _parse_json(text)
+            if parsed is not None:
+                return parsed
+            last_bad = text
+            print("  модель вернула некорректный JSON, повторяю запрос")
+        raise LLMError(f"Модель вернула не JSON: {last_bad[:300]}")
+
+    def _ask_text(self, body: dict) -> str:
         text = None
         last_err: LLMError | None = None
         while self._chain:
@@ -71,10 +97,7 @@ class GeminiClient:
             break
         if text is None:
             raise last_err or LLMError("Нет ответа модели")
-        try:
-            return json.loads(text)
-        except json.JSONDecodeError as exc:
-            raise LLMError(f"Модель вернула не JSON: {text[:300]}") from exc
+        return text
 
     def _post(self, body: dict, model: str) -> str:
         url = API_URL.format(model=model)

@@ -6,6 +6,7 @@ import time
 from dataclasses import dataclass, field
 from typing import Callable
 
+from .llm import LLMError
 from .prompts import (ACCEPTANCE_SYSTEM, CHECK_SYSTEM, PAIR_SYSTEM, PERSPECTIVE_SCHEMA,
                       PERSPECTIVE_SYSTEM, SET_SYSTEM, SPLIT_SYSTEM)
 
@@ -51,7 +52,12 @@ def run_pipeline(document: str, ask: Ask, perspectives: bool = True,
             f"Требование {req.report_id} (id в документе: {req.doc_id or 'нет'}):\n"
             f"«{req.quote}»\n\nПолный документ для контекста:\n\n{document}"
         )
-        res.checks[req.report_id] = ask(CHECK_SYSTEM, user)
+        try:
+            res.checks[req.report_id] = ask(CHECK_SYSTEM, user)
+        except LLMError as exc:
+            # Сбой одного требования не должен останавливать весь прогон: фиксируем его в отчёте.
+            log(f"  {req.report_id}: проверка не выполнена ({exc})")
+            res.checks[req.report_id] = {"error": str(exc)[:200]}
         if delay:
             time.sleep(delay)
 

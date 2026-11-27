@@ -59,6 +59,10 @@ def build_report(res: Result, doc_name: str, model: str, version: str) -> str:
         data = res.checks.get(r.report_id, {})
         add(f"### {r.report_id}: {r.summary}\n")
         add(f"> {r.quote}\n")
+        if "error" in data:
+            add(f"**Проверка не выполнена:** модель не дала корректного ответа ({_cell(data['error'])}). "
+                "Требование нужно проверить вручную или повторить прогон.\n")
+            continue
         add("| Критерий | Вердикт | Комментарий |")
         add("| :--- | :--- | :--- |")
         criteria = data.get("criteria", {})
@@ -151,6 +155,9 @@ def build_report(res: Result, doc_name: str, model: str, version: str) -> str:
     ]
     add("## Сводка\n")
     add(f"- Требований выделено: {total}")
+    failed = [rid for rid, data in res.checks.items() if "error" in data]
+    if failed:
+        add(f"- Не проверено из-за сбоя модели: {len(failed)} ({', '.join(failed)})")
     add(f"- Нарушений критериев (всего): {violations}")
     add(f"- Критичных дефектов в отдельных требованиях: {len(critical)}")
     add(f"- Противоречий в наборе: {len(sc.get('contradictions', []))}")

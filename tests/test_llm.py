@@ -45,6 +45,18 @@ def test_falls_back_when_primary_overloaded(monkeypatch):
     assert client.used_models == ["backup"]
 
 
+def test_retries_broken_json_and_strips_fences(monkeypatch):
+    texts = ['{"criteria": {"обор', '```json\n{"c": 3}\n```']
+
+    def fake_post(url, headers, json, timeout):
+        t = texts.pop(0)
+        return FakeResp(200, {"candidates": [{"content": {"parts": [{"text": t}]}}]})
+
+    monkeypatch.setattr(llm.requests, "post", fake_post)
+    client = llm.GeminiClient(api_key="k", model="m", fallback_models=[])
+    assert client.ask_json("s", "u") == {"c": 3}
+
+
 def test_missing_key_raises(monkeypatch):
     monkeypatch.delenv("GEMINI_API_KEY", raising=False)
     with pytest.raises(llm.LLMError):

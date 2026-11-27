@@ -64,6 +64,26 @@ def test_pipeline_and_report_have_required_sections():
     assert "Критерий приёмки противоречит правилам: «Покупка 31 января»" in report
 
 
+def test_one_failed_requirement_does_not_stop_run():
+    from validator.llm import LLMError
+    from validator.prompts import CHECK_SYSTEM
+
+    calls = {"n": 0}
+
+    def ask(system, user):
+        if system == CHECK_SYSTEM:
+            calls["n"] += 1
+            if calls["n"] == 1:
+                raise LLMError("битый JSON")
+        return fake_ask(system, user)
+
+    res = run_pipeline("текст", ask, perspectives=False, delay=0, log=lambda m: None)
+    report = build_report(res, doc_name="x.md", model="m", version="v")
+    assert "Проверка не выполнена" in report
+    assert "Не проверено из-за сбоя модели: 1 (R-01)" in report
+    assert "## Итог" in report
+
+
 def test_mismatch_blocks_readiness_even_if_set_check_says_ready():
     def ask(system, user):
         if system == SET_SYSTEM:
