@@ -56,6 +56,16 @@ class GeminiClient:
         if not self.api_key or self.api_key.startswith("your_"):
             raise LLMError("Не задан GEMINI_API_KEY. Укажите ключ в файле .env или в переменной окружения.")
 
+    def ask_json_strong(self, system: str, user: str) -> dict:
+        """Для ключевых шагов рассуждения: снова пробует модели с начала цепочки (самую сильную),
+        даже если раньше прогон переключился на запасную. Потом возвращает прежнюю очередь."""
+        saved = self._chain
+        self._chain = [self.model, *self.fallback_models]
+        try:
+            return self.ask_json(system, user)
+        finally:
+            self._chain = saved
+
     def ask_json(self, system: str, user: str) -> dict:
         """Отправляет запрос и возвращает разобранный JSON-ответ модели."""
         body = {

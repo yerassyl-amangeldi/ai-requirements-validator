@@ -22,8 +22,12 @@
    ```bash
    python -m validator docs/requirements.md reports/report.md
    ```
-   Первый аргумент — файл требований (`.md` или `.txt`), второй — куда записать отчёт.
-   Отчёт ляжет в `reports/report.md`.
+   Первый аргумент — файл требований (`.pdf`, `.md` или `.txt`), второй — куда записать отчёт.
+   Отчёт ляжет в `reports/report.md`. Для PDF:
+   ```bash
+   python -m validator путь/к/requirements.pdf reports/report.md
+   ```
+   PDF должен содержать текстовый слой. Скан без текста агент отклонит с понятной ошибкой.
 
 ### Параметры
 

@@ -32,7 +32,10 @@ class Result:
 
 
 def run_pipeline(document: str, ask: Ask, perspectives: bool = True,
-                 delay: float = 0.0, log: Callable[[str], None] = print) -> Result:
+                 delay: float = 0.0, log: Callable[[str], None] = print,
+                 ask_strong: Ask | None = None) -> Result:
+    """ask_strong — для ключевых шагов (набор, критерии приёмки, конфликты): сильная модель."""
+    ask_strong = ask_strong or ask
     res = Result()
 
     log("Нарезка требований…")
@@ -62,17 +65,17 @@ def run_pipeline(document: str, ask: Ask, perspectives: bool = True,
             time.sleep(delay)
 
     log("Проверка набора целиком…")
-    res.set_check = ask(SET_SYSTEM, f"Документ:\n\n{document}")
+    res.set_check = ask_strong(SET_SYSTEM, f"Документ:\n\n{document}")
     if delay:
         time.sleep(delay)
 
     log("Проверка критериев приёмки по правилам…")
-    res.acceptance = ask(ACCEPTANCE_SYSTEM, f"Документ:\n\n{document}").get("checks", [])
+    res.acceptance = ask_strong(ACCEPTANCE_SYSTEM, f"Документ:\n\n{document}").get("checks", [])
     if delay:
         time.sleep(delay)
 
     log("Попарная проверка правил на конфликты…")
-    res.pairs = [p for p in ask(PAIR_SYSTEM, f"Документ:\n\n{document}").get("pairs", [])
+    res.pairs = [p for p in ask_strong(PAIR_SYSTEM, f"Документ:\n\n{document}").get("pairs", [])
                  if p.get("conflict")]
     if delay:
         time.sleep(delay)
